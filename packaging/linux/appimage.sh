@@ -38,7 +38,7 @@ name="flashfind-$version-$arch"
 # ones before it are of the same build and have to be loaded before it. The
 # program asks the system for the last one, and only where the system has
 # none does it load the family from the image
-# (crates/anything-gui/src/appimage.rs). A library that others here need
+# (crates/flashfind-gui/src/appimage.rs). A library that others here need
 # comes before them, so that it is there, the system's or ours, when they
 # are loaded. The two halves of the keyboard library are one family: one
 # version of the one does not work with another of the other.

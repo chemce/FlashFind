@@ -1,6 +1,6 @@
 //! Gives the Windows executable its icon, version details and manifest.
 
-#[path = "../anything-core/src/branding.rs"]
+#[path = "../flashfind-core/src/branding.rs"]
 mod branding;
 
 const MANIFEST: &str = r#"<?xml version="1.0" encoding="UTF-8" standalone="yes"?>

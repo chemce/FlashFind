@@ -9,7 +9,7 @@ authors.workspace = true
 repository.workspace = true
 
 [dependencies]
-flashfind-core = { path = "../anything-core" }
+flashfind-core = { path = "../flashfind-core" }
 chrono = { version = "0.4", default-features = false, features = ["clock", "std"] }
 directories = "6"
 eframe = { version = "0.38", features = ["glow", "persistence"] }

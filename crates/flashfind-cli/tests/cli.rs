@@ -8,7 +8,7 @@ use std::process::{Command, Output};
 const BIN: &str = env!("CARGO_BIN_EXE_flashfind-cli");
 
 fn fixtures() -> PathBuf {
-    Path::new(env!("CARGO_MANIFEST_DIR")).join("../anything-core/tests/fixtures")
+    Path::new(env!("CARGO_MANIFEST_DIR")).join("../flashfind-core/tests/fixtures")
 }
 
 struct Sandbox {

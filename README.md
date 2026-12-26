@@ -1397,11 +1397,11 @@ The workspace has three crates:
 
 | Crate | |
 | --- | --- |
-| `crates/anything-core` | the engine: scanning, text extraction, both indexes, the query language, search |
+| `crates/flashfind-core` | the engine: scanning, text extraction, both indexes, the query language, search |
 | `crates/flashfind-cli` | `flashfind-cli` |
-| `crates/anything-gui` | `flashfind`, the window (egui) |
+| `crates/flashfind-gui` | `flashfind`, the window (egui) |
 
-The documents used by the tests are in `crates/anything-core/tests/fixtures`
+The documents used by the tests are in `crates/flashfind-core/tests/fixtures`
 and can be regenerated with `scripts/make_fixtures.py` (documents),
 `scripts/make_ocr_fixtures.py` (scans and pictures),
 `scripts/make_page_fixtures.py` (turned and cropped pages) and

@@ -1,6 +1,6 @@
 [workspace]
 resolver = "2"
-members = ["crates/anything-core", "crates/anything-cli", "crates/anything-gui"]
+members = ["crates/flashfind-core", "crates/flashfind-cli", "crates/flashfind-gui"]
 
 [workspace.package]
 version = "0.9.0"

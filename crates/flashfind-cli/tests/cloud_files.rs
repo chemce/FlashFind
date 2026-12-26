@@ -524,7 +524,7 @@ fn size_on_disk(path: &Path) -> u64 {
 fn fixture(name: &str) -> Vec<u8> {
     std::fs::read(
         Path::new(env!("CARGO_MANIFEST_DIR"))
-            .join("../anything-core/tests/fixtures")
+            .join("../flashfind-core/tests/fixtures")
             .join(name),
     )
     .unwrap()

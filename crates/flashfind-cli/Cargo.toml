@@ -11,7 +11,7 @@ repository.workspace = true
 [dependencies]
 anstream = "1.0.1"
 anstyle = "1.0.15"
-flashfind-core = { path = "../anything-core" }
+flashfind-core = { path = "../flashfind-core" }
 chrono = { version = "0.4.45", default-features = false, features = ["clock", "std"] }
 clap = { version = "4.6.10", features = ["derive"] }
 ctrlc = "3.5.3"
