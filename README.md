@@ -8,9 +8,7 @@
   <b>Find any file the moment you start typing — by its name or by the text inside it.</b>
 </p>
 
-<p align="center">
-  <a href="docs/demo.mp4"><img src="docs/demo.webp" width="880" alt="FlashFind in a minute and three quarters: results on every keystroke over forty thousand files, the page of a PDF with every match marked, words found in a photographed receipt, a misspelt word forgiven, filters, a file that was opened coming first, three results chosen at once with their menu, the three dragged into a folder of a file manager, recent and saved searches, the files of a cloud drive found by name and, once the setting that reads them is switched on, by what is in them, and the application on a Mac"></a>
-</p>
+
 
 <p align="center">
   <sub>A minute and three quarters of the real program, on Linux and on a Mac; the times in it are the ones it shows.
