@@ -1,0 +1,9 @@
+/target
+**/*.rs.bk
+.DS_Store
+/dist
+/*.zip
+/themes-preview.html
+**/__pycache__/
+*.pyc
+/.github/workflows/

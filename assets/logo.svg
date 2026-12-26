@@ -1,0 +1,36 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024">
+  <title>FlashFind</title>
+  <!--
+    The icon of FlashFind ("Faisceau Sémantique"). A minimalist document page
+    crossed by a sleek magnifying lens, highlighting the matching semantic line
+    in warm amber-orange over a midnight-navy to electric-blue gradient tile.
+
+    The icon files under assets/ are generated from this drawing and from
+    logo-small.svg by the example "make_icons".
+  -->
+  <defs>
+    <linearGradient id="tile" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#0F172A"/>
+      <stop offset="55%" stop-color="#1E3A8A"/>
+      <stop offset="100%" stop-color="#2563EB"/>
+    </linearGradient>
+    <radialGradient id="glow" cx="0.6" cy="0.45" r="0.55">
+      <stop offset="0%" stop-color="#38BDF8" stop-opacity="0.38"/>
+      <stop offset="100%" stop-color="#0F172A" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="amber" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0%" stop-color="#FBBF24"/>
+      <stop offset="100%" stop-color="#F97316"/>
+    </linearGradient>
+  </defs>
+  <rect width="1024" height="1024" rx="232" fill="url(#tile)"/>
+  <rect width="1024" height="1024" rx="232" fill="url(#glow)"/>
+  <rect x="200" y="180" width="440" height="580" rx="56" fill="#FFFFFF" fill-opacity="0.14" stroke="#E2E8F0" stroke-opacity="0.45" stroke-width="24"/>
+  <rect x="268" y="290" width="240" height="36" rx="18" fill="#E2E8F0" fill-opacity="0.88"/>
+  <rect x="268" y="382" width="300" height="44" rx="22" fill="url(#amber)"/>
+  <rect x="268" y="482" width="200" height="36" rx="18" fill="#E2E8F0" fill-opacity="0.65"/>
+  <rect x="268" y="574" width="260" height="36" rx="18" fill="#E2E8F0" fill-opacity="0.5"/>
+  <line x1="696" y1="680" x2="848" y2="832" stroke="#FFFFFF" stroke-width="76" stroke-linecap="round"/>
+  <circle cx="556" cy="540" r="196" fill="#0F172A" fill-opacity="0.38" stroke="#FFFFFF" stroke-width="58"/>
+  <path d="M452 444 A148 148 0 0 1 650 436" fill="none" stroke="#38BDF8" stroke-width="20" stroke-linecap="round" stroke-opacity="0.88"/>
+</svg>

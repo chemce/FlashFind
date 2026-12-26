@@ -1,0 +1,178 @@
+[package]
+name = "flashfind"
+description = "FlashFind — instant desktop search for file names and contents"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+authors.workspace = true
+repository.workspace = true
+
+[dependencies]
+flashfind-core = { path = "../anything-core" }
+chrono = { version = "0.4", default-features = false, features = ["clock", "std"] }
+directories = "6"
+eframe = { version = "0.38", features = ["glow", "persistence"] }
+egui_extras = { version = "0.38" }
+# Unpacks the pictures of the application icon that the program carries.
+image = { version = "0.25", default-features = false, features = ["png"] }
+log = "0.4.35"
+# Releases are signed with minisign; this checks the signature.
+minisign-verify = "0.3.0"
+# On Windows, hand files to the shell directly instead of through PowerShell.
+open = { version = "5.4.5", features = ["shellexecute-on-windows"] }
+rfd = "0.18.0"
+serde = { version = "1.0.229", features = ["derive"] }
+serde_json = "1.0.154"
+sha2 = "0.11"
+trash = "5.4"
+# Looks for new versions and fetches them, over HTTPS only and with the
+# certificates and the proxy of the system.
+ureq = { version = "3.5.2", default-features = false, features = ["rustls", "platform-verifier", "win-system-proxy"] }
+
+[target.'cfg(windows)'.dependencies]
+# The notification area icon, the global shortcut, the single-instance pipe
+# and the start-at-login registry entry.
+windows-sys = { version = "0.61", features = [
+    "Win32_Foundation",
+    "Win32_Graphics_Gdi",
+    "Win32_Security",
+    "Win32_Storage_FileSystem",
+    "Win32_System_IO",
+    "Win32_System_LibraryLoader",
+    "Win32_System_Pipes",
+    "Win32_System_Registry",
+    "Win32_System_Threading",
+    "Win32_UI_Input_KeyboardAndMouse",
+    "Win32_UI_Input_KeyboardAndMouse",
+    "Win32_UI_Shell",
+    "Win32_UI_WindowsAndMessaging",
+] }
+
+# Dragging files out of the window: the shell's own way of doing it, in the
+# version that moving files to the Recycle Bin brings along.
+windows = { version = "0.62", features = [
+    "Win32_Foundation",
+    "Win32_Graphics_Gdi",
+    "Win32_System_Com",
+    "Win32_System_Com_StructuredStorage",
+    "Win32_System_Ole",
+    "Win32_UI_Input_KeyboardAndMouse",
+    "Win32_UI_Shell",
+    "Win32_UI_Shell_Common",
+    "Win32_UI_WindowsAndMessaging",
+] }
+
+[target.'cfg(unix)'.dependencies]
+libc = "0.2"
+# What kind of window the window toolkit made.
+raw-window-handle = "0.6.2"
+
+[target.'cfg(all(unix, not(target_os = "macos")))'.dependencies]
+# The tray icon (StatusNotifierItem over D-Bus; no GTK involved).
+ksni = { version = "0.3.8", default-features = false, features = ["async-io", "blocking"] }
+# The global shortcut under X11, telling X11 windows from others, and files
+# on the clipboard there.
+x11rb = "0.13.2"
+# Files on the clipboard under Wayland.
+wl-clipboard-rs = "0.9.5"
+# Dragging files out of the window under Wayland: on the connection of the
+# window toolkit, in the versions it uses, as its clipboard does.
+wayland-client = "0.31"
+wayland-backend = { version = "0.3", features = ["client_system"] }
+
+[target.'cfg(any(windows, target_os = "macos"))'.dependencies]
+# Files on the clipboard. (The window toolkit brings it along; on Linux the
+# program hands files out itself, see src/fileclip.rs.)
+arboard = { version = "3.7", default-features = false }
+
+[target.'cfg(target_os = "macos")'.dependencies]
+# The menu bar icon, the menus and what the Dock asks for, in the versions
+# that the window toolkit uses as well.
+objc2 = "0.6"
+objc2-foundation = { version = "0.3", default-features = false, features = [
+    "std",
+    "NSArray",
+    "NSBundle",
+    "NSDate",
+    "NSGeometry",
+    "NSNotification",
+    "NSString",
+    "NSURL",
+] }
+objc2-app-kit = { version = "0.3", default-features = false, features = [
+    "std",
+    "NSApplication",
+    "NSButton",
+    "NSControl",
+    "NSDragging",
+    "NSDraggingItem",
+    "NSDraggingSession",
+    "NSEvent",
+    "NSGraphicsContext",
+    "NSImage",
+    "NSMenu",
+    "NSMenuItem",
+    "NSPasteboard",
+    "NSResponder",
+    "NSRunningApplication",
+    "NSStatusBar",
+    "NSStatusBarButton",
+    "NSStatusItem",
+    "NSView",
+    "NSWindow",
+    "NSWorkspace",
+] }
+# For telling the event loop not to come to the front when the program
+# starts in the background.
+winit = { version = "0.30", default-features = false }
+
+[dev-dependencies]
+# Signs releases in the tests of the updater.
+minisign = "0.10.0"
+# For examples/make_icons.rs, which makes the icon files under assets/ from
+# the drawings there.
+resvg = { version = "0.50", default-features = false }
+tempfile = "3.27.0"
+
+[target.'cfg(all(unix, not(target_os = "macos")))'.dev-dependencies]
+# Reads the clipboard back in the tests.
+arboard = { version = "3.7", default-features = false, features = ["wayland-data-control"] }
+
+# The example has a test that the icon files are those of the drawings.
+[[example]]
+name = "make_icons"
+test = true
+
+[build-dependencies]
+winresource = "0.1"
+
+# `cargo deb -p flashfind` (after `cargo build --release -p flashfind -p flashfind-cli`).
+[package.metadata.deb]
+name = "flashfind"
+maintainer = "FlashFind contributors"
+section = "utils"
+priority = "optional"
+license-file = ["../../LICENSE", "0"]
+extended-description = """\
+FlashFind finds files the moment you start typing: by name, and by the text \
+inside PDF, Word, Excel, PowerPoint, OpenDocument, RTF, e-book, web and plain \
+text files. Scanned documents and pictures are read with Tesseract. It keeps \
+a compact index up to date in the background."""
+depends = "$auto"
+# tesseract-ocr: text recognition for scanned documents; it brings English
+# and the orientation data along.
+recommends = "libgl1, libxkbcommon0, libxkbcommon-x11-0, libxcursor1, libxi6, libwayland-client0, xdg-desktop-portal | zenity, tesseract-ocr"
+assets = [
+    ["target/release/flashfind", "usr/bin/", "755"],
+    ["target/release/flashfind-cli", "usr/bin/", "755"],
+    ["../../packaging/linux/flashfind.desktop", "usr/share/applications/", "644"],
+    ["../../assets/icons/flashfind-16.png", "usr/share/icons/hicolor/16x16/apps/flashfind.png", "644"],
+    ["../../assets/icons/flashfind-32.png", "usr/share/icons/hicolor/32x32/apps/flashfind.png", "644"],
+    ["../../assets/icons/flashfind-48.png", "usr/share/icons/hicolor/48x48/apps/flashfind.png", "644"],
+    ["../../assets/icons/flashfind-64.png", "usr/share/icons/hicolor/64x64/apps/flashfind.png", "644"],
+    ["../../assets/icons/flashfind-128.png", "usr/share/icons/hicolor/128x128/apps/flashfind.png", "644"],
+    ["../../assets/icons/flashfind-256.png", "usr/share/icons/hicolor/256x256/apps/flashfind.png", "644"],
+    ["../../assets/icons/flashfind-512.png", "usr/share/icons/hicolor/512x512/apps/flashfind.png", "644"],
+    ["../../README.md", "usr/share/doc/flashfind/README.md", "644"],
+]
