@@ -46,7 +46,7 @@
 ## Installation
 
 ### Windows
-Téléchargez l’installeur `flashfind-0.9.1-windows-x64-setup.exe` (avec raccourcis Bureau et Menu Démarrer) ou l’archive portable `flashfind-0.9.1-windows-x64.zip` depuis la page des [**Releases**](https://github.com/chemce/FlashFind/releases/latest).
+Téléchargez l’installeur `flashfind-0.9.2-windows-x64-setup.exe` (avec raccourcis Bureau et Menu Démarrer) ou l’archive portable `flashfind-0.9.2-windows-x64.zip` depuis la page des [**Releases**](https://github.com/chemce/FlashFind/releases/latest).
 
 ### Compiler depuis les sources (Windows, Linux, macOS)
 Avec [Rust](https://rustup.rs) installé :
