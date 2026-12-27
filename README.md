@@ -35,6 +35,8 @@
 - **OCR intégré** : lit le texte dans vos scans et photos (via Windows, macOS Vision ou Tesseract sur Linux) et surligne les occurrences directement sur l’image.
 - **Recherche sémantique locale** : retrouve des fichiers par le sens (FR / EN / AR) sans connexion Internet, avec support optionnel de modèles locaux **ONNX / GGUF**.
 - **Tolérance aux fautes de frappe** : *« recu payement »* retrouve automatiquement *« paiement »* et *« payment »*.
+- **Aperçu interactif** : zoom à la molette centré sur le curseur et déplacement de la vue par clic gauche maintenu.
+- **Contrôle de l’indexation** : bouton **Passer** à côté de la barre de progression pour ignorer immédiatement un fichier trop long à analyser.
 - **Lanceur rapide** : appuyez sur `Ctrl+Alt+Shift` pour ouvrir une barre de recherche compacte par-dessus vos fenêtres (se ferme dès que vous cliquez ailleurs).
 - **Discret en arrière-plan** : cliquer sur `X` garde FlashFind actif dans la zone de notification (`Alt+Shift+Space` pour afficher/masquer la fenêtre complète).
 - **100 % privé** : tout reste sur votre ordinateur.
@@ -44,7 +46,7 @@
 ## Installation
 
 ### Windows
-Téléchargez `flashfind-0.9.0-windows-x64.zip` depuis la page des [**Releases**](https://github.com/chemce/FlashFind/releases/latest), décompressez-le où vous voulez et lancez `flashfind.exe`.
+Téléchargez l’installeur `flashfind-0.9.1-windows-x64-setup.exe` (avec raccourcis Bureau et Menu Démarrer) ou l’archive portable `flashfind-0.9.1-windows-x64.zip` depuis la page des [**Releases**](https://github.com/chemce/FlashFind/releases/latest).
 
 ### Compiler depuis les sources (Windows, Linux, macOS)
 Avec [Rust](https://rustup.rs) installé :
@@ -79,6 +81,17 @@ Les exécutables sont générés dans `target/release/`.
 - `in:Downloads` — chercher dans un dossier précis
 - `modified:today` — fichiers modifiés aujourd’hui
 - `size:>10mb` — fichiers de plus de 10 Mo
+
+---
+
+---
+
+## À propos
+
+Développé par **Ait kheddache**  
+- GitHub : https://github.com/chemce/FlashFind  
+- Email : chemce512@gmail.com  
+- WhatsApp : +213 557 99 30 68
 
 ---
 

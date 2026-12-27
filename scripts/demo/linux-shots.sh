@@ -1,9 +1,9 @@
 #!/bin/bash
-# Takes the pictures of Anything on Linux that the demo video shows: the
+# Takes the pictures of FlashFind on Linux that the demo video shows: the
 # program searching the home folder of scripts/demo/make_corpus.py, one
 # picture of its window after every key.
 #
-#   scripts/demo/linux-shots.sh <folder with anything and anything-cli> <the home folder> <folder for the pictures> [<the files of a cloud drive>]
+#   scripts/demo/linux-shots.sh <folder with flashfind and flashfind-cli> <the home folder> <folder for the pictures> [<the files of a cloud drive>]
 #
 # The program runs on a screen of its own that nobody sees (Xvfb), at twice
 # the size, so that the video can go close. Needs Xvfb, openbox, xdotool
@@ -38,8 +38,8 @@ if [ -n "$drive" ]; then
     sleep 1
 fi
 
-"$bin/anything-cli" --data-dir "$data" index "$home" || exit 1
-"$bin/anything-cli" --data-dir "$data" status
+"$bin/flashfind-cli" --data-dir "$data" index "$home" || exit 1
+"$bin/flashfind-cli" --data-dir "$data" status
 
 # Room for the window, and for another one beside it.
 Xvfb "$screen" -screen 0 3840x2160x24 -nolisten tcp > /dev/null 2>&1 &
@@ -68,7 +68,7 @@ chmod +x "$work/bin/xdg-open"
 # in another order once files of it were used.)
 export XDG_CONFIG_HOME="$work/config" XDG_CACHE_HOME="$work/cache"
 HOME=$home PATH="$work/bin:$PATH" WINIT_X11_SCALE_FACTOR=2 LIBGL_ALWAYS_SOFTWARE=1 \
-    "$bin/anything" --data-dir "$data" > "$out/program.txt" 2>&1 &
+    "$bin/flashfind" --data-dir "$data" > "$out/program.txt" 2>&1 &
 program=$!
 files=
 finish() {
@@ -83,7 +83,7 @@ trap finish EXIT
 
 window=
 for _ in $(seq 60); do
-    window=$(xdotool search --name '^Anything$' 2> /dev/null | head -n 1)
+    window=$(xdotool search --name '^FlashFind$' 2> /dev/null | head -n 1)
     [ -n "$window" ] && break
     sleep 0.5
 done

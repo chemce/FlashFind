@@ -410,8 +410,19 @@ impl WorkerClient {
         options: &ExtractOptions,
         timeout: Duration,
     ) -> Result<Extracted, ExtractError> {
+        self.extract_document_cancellable(path, kind, options, timeout, || false)
+    }
+
+    pub fn extract_document_cancellable(
+        &mut self,
+        path: &Path,
+        kind: ContentKind,
+        options: &ExtractOptions,
+        timeout: Duration,
+        cancelled: impl FnMut() -> bool,
+    ) -> Result<Extracted, ExtractError> {
         let request = encode_request(kind as u8, options.max_text_bytes as u64, &[], path);
-        let body = self.call(&request, timeout)?;
+        let body = self.call_until(&request, timeout, cancelled)?;
         decode_document(&body).ok_or(ExtractError::Crashed)
     }
 
@@ -424,9 +435,22 @@ impl WorkerClient {
         languages: &[String],
         timeout: Duration,
     ) -> Result<RecognizedPage, ExtractError> {
+        self.recognize_cancellable(path, page, recognizer, languages, timeout, || false)
+    }
+
+    /// Recognise one page of a PDF or a picture, polling `cancelled`.
+    pub fn recognize_cancellable(
+        &mut self,
+        path: &Path,
+        page: u32,
+        recognizer: &Recognizer,
+        languages: &[String],
+        timeout: Duration,
+        cancelled: impl FnMut() -> bool,
+    ) -> Result<RecognizedPage, ExtractError> {
         let reader = encode_reader(recognizer, languages);
         let request = encode_request(OP_RECOGNIZE, page as u64, &reader, path);
-        let body = self.call(&request, timeout)?;
+        let body = self.call_until(&request, timeout, cancelled)?;
         decode_page(&body).ok_or(ExtractError::Crashed)
     }
 
@@ -449,10 +473,22 @@ impl WorkerClient {
     /// Send a request and wait for the answer: its body, or the error it
     /// reports.
     fn call(&mut self, request: &[u8], timeout: Duration) -> Result<Vec<u8>, ExtractError> {
+        self.call_until(request, timeout, || false)
+    }
+
+    fn call_until(
+        &mut self,
+        request: &[u8],
+        timeout: Duration,
+        mut cancelled: impl FnMut() -> bool,
+    ) -> Result<Vec<u8>, ExtractError> {
         // A worker that died while idle is detected when writing: retry once
         // with a fresh process.
         let mut attempts = 0;
         let mut running = loop {
+            if cancelled() {
+                return Err(ExtractError::Skipped);
+            }
             attempts += 1;
             let mut running = match self.running.take() {
                 Some(running) => running,
@@ -471,27 +507,39 @@ impl WorkerClient {
                 }
             }
         };
-        match running.responses.recv_timeout(timeout) {
-            Ok(Ok((code, body))) => {
-                running.served += 1;
-                if running.served >= RECYCLE_AFTER {
-                    running.retire();
-                } else {
-                    self.running = Some(running);
-                }
-                if code == 0 {
-                    Ok(body)
-                } else {
-                    Err(ExtractError::from_code(code, lossy_string(&body)))
-                }
-            }
-            Ok(Err(_)) | Err(RecvTimeoutError::Disconnected) => {
+        let started = std::time::Instant::now();
+        loop {
+            if cancelled() {
                 running.kill();
-                Err(ExtractError::Crashed)
+                return Err(ExtractError::Skipped);
             }
-            Err(RecvTimeoutError::Timeout) => {
+            let remaining = timeout.saturating_sub(started.elapsed());
+            if remaining.is_zero() {
                 running.kill();
-                Err(ExtractError::Timeout)
+                return Err(ExtractError::Timeout);
+            }
+            match running
+                .responses
+                .recv_timeout(remaining.min(Duration::from_millis(100)))
+            {
+                Ok(Ok((code, body))) => {
+                    running.served += 1;
+                    if running.served >= RECYCLE_AFTER {
+                        running.retire();
+                    } else {
+                        self.running = Some(running);
+                    }
+                    if code == 0 {
+                        return Ok(body);
+                    } else {
+                        return Err(ExtractError::from_code(code, lossy_string(&body)));
+                    }
+                }
+                Ok(Err(_)) | Err(RecvTimeoutError::Disconnected) => {
+                    running.kill();
+                    return Err(ExtractError::Crashed);
+                }
+                Err(RecvTimeoutError::Timeout) => continue,
             }
         }
     }
@@ -544,9 +592,21 @@ impl Extractor {
         options: &ExtractOptions,
         size: u64,
     ) -> Result<Extracted, ExtractError> {
+        self.extract_document_cancellable(path, kind, options, size, || false)
+    }
+
+    /// The text of a document and the pages that need recognising, polling `cancelled`.
+    pub fn extract_document_cancellable(
+        &mut self,
+        path: &Path,
+        kind: ContentKind,
+        options: &ExtractOptions,
+        size: u64,
+        cancelled: impl FnMut() -> bool,
+    ) -> Result<Extracted, ExtractError> {
         match &mut self.worker {
             Some(worker) if kind.needs_isolation() => {
-                worker.extract_document(path, kind, options, timeout_for(size))
+                worker.extract_document_cancellable(path, kind, options, timeout_for(size), cancelled)
             }
             _ => extract_document(path, kind, options),
         }
@@ -560,8 +620,22 @@ impl Extractor {
         recognizer: &Recognizer,
         languages: &[String],
     ) -> Result<RecognizedPage, ExtractError> {
+        self.recognize_cancellable(path, page, recognizer, languages, || false)
+    }
+
+    /// Recognise one page of a PDF or a picture, polling `cancelled`.
+    pub fn recognize_cancellable(
+        &mut self,
+        path: &Path,
+        page: u32,
+        recognizer: &Recognizer,
+        languages: &[String],
+        cancelled: impl FnMut() -> bool,
+    ) -> Result<RecognizedPage, ExtractError> {
         match &mut self.worker {
-            Some(worker) => worker.recognize(path, page, recognizer, languages, PAGE_TIMEOUT),
+            Some(worker) => {
+                worker.recognize_cancellable(path, page, recognizer, languages, PAGE_TIMEOUT, cancelled)
+            }
             None => recognize_guarded(recognizer, path, page, languages),
         }
     }

@@ -77,6 +77,8 @@ pub enum ExtractError {
     /// Text recognition cannot be used at all (the recogniser is gone or
     /// does not start): nothing wrong with the document.
     Unavailable(String),
+    /// Extraction was skipped by the user.
+    Skipped,
 }
 
 impl fmt::Display for ExtractError {
@@ -90,6 +92,7 @@ impl fmt::Display for ExtractError {
             ExtractError::Timeout => write!(f, "extraction timed out"),
             ExtractError::Crashed => write!(f, "extraction worker crashed"),
             ExtractError::Unavailable(m) => write!(f, "text recognition is not available: {m}"),
+            ExtractError::Skipped => write!(f, "extraction skipped by user"),
         }
     }
 }
@@ -114,6 +117,7 @@ impl ExtractError {
             ExtractError::Timeout => 6,
             ExtractError::Crashed => 7,
             ExtractError::Unavailable(_) => 8,
+            ExtractError::Skipped => 9,
         }
     }
 
@@ -131,6 +135,7 @@ impl ExtractError {
                     .unwrap_or(&message)
                     .to_string(),
             ),
+            9 => ExtractError::Skipped,
             _ => ExtractError::Crashed,
         }
     }

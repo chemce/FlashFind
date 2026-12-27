@@ -392,6 +392,8 @@ enum Command {
     Rescan(Option<String>),
     /// The configuration changed.
     Reconfigure,
+    /// Skip the file currently being analyzed.
+    SkipCurrent,
     Fs(FsEvents),
     Shutdown,
 }
@@ -845,6 +847,11 @@ impl Engine {
     /// Rescan all indexed folders now.
     pub fn rescan(&self) {
         self.send(Command::Rescan(None));
+    }
+
+    /// Skip the file currently being analyzed during content indexing or OCR.
+    pub fn skip_current_file(&self) {
+        self.send(Command::SkipCurrent);
     }
 
     /// The files at these paths were created, changed or deleted, and the
@@ -1380,6 +1387,8 @@ struct Pool {
     jobs: Sender<Job>,
     results: Receiver<JobResult>,
     threads: usize,
+    active: Arc<Mutex<Vec<(u64, String)>>>,
+    skipped: Arc<Mutex<HashSet<u64>>>,
 }
 
 /// Who reads, and how: shared by the threads of a [`ReaderPool`].
@@ -1393,6 +1402,8 @@ struct Reader {
     cache: Cache,
     /// Set when the pool is stopped: stop at the next page.
     called_off: AtomicBool,
+    active: Mutex<Vec<u64>>,
+    skipped: Mutex<HashSet<u64>>,
     progress: Arc<Progress>,
 }
 
@@ -1591,11 +1602,15 @@ fn not_here(cloud: &dyn CloudFiles, job: &Job) -> Option<ExtractError> {
 fn spawn_pool(threads: usize, worker_exe: Option<PathBuf>, cloud: Arc<dyn CloudFiles>) -> Pool {
     let (job_tx, job_rx) = bounded::<Job>(threads * 2);
     let (result_tx, result_rx) = bounded::<JobResult>(threads * 2);
+    let active = Arc::new(Mutex::new(Vec::new()));
+    let skipped = Arc::new(Mutex::new(HashSet::new()));
     for i in 0..threads {
         let job_rx = job_rx.clone();
         let result_tx = result_tx.clone();
         let exe = worker_exe.clone();
         let cloud = cloud.clone();
+        let active = active.clone();
+        let skipped = skipped.clone();
         let spawned = std::thread::Builder::new()
             .name(format!("extract-{i}"))
             // Room for in-process parsing of deeply nested documents.
@@ -1604,10 +1619,22 @@ fn spawn_pool(threads: usize, worker_exe: Option<PathBuf>, cloud: Arc<dyn CloudF
                 let mut extractor = Extractor::new(exe);
                 let options = ExtractOptions::default();
                 for job in job_rx {
-                    let outcome = Outcome::Text(match not_here(cloud.as_ref(), &job) {
-                        Some(online) => Err(online),
-                        None => extractor.extract_document(&job.path, job.kind, &options, job.size),
+                    active.lock().push((job.id, job.name.clone()));
+                    let outcome = Outcome::Text(if skipped.lock().contains(&job.id) {
+                        Err(ExtractError::Skipped)
+                    } else if let Some(online) = not_here(cloud.as_ref(), &job) {
+                        Err(online)
+                    } else {
+                        extractor.extract_document_cancellable(
+                            &job.path,
+                            job.kind,
+                            &options,
+                            job.size,
+                            || skipped.lock().contains(&job.id),
+                        )
                     });
+                    active.lock().retain(|(id, _)| *id != job.id);
+                    skipped.lock().remove(&job.id);
                     if result_tx.send(JobResult { job, outcome }).is_err() {
                         break;
                     }
@@ -1621,6 +1648,8 @@ fn spawn_pool(threads: usize, worker_exe: Option<PathBuf>, cloud: Arc<dyn CloudF
         jobs: job_tx,
         results: result_rx,
         threads,
+        active,
+        skipped,
     }
 }
 
@@ -1647,13 +1676,18 @@ fn spawn_readers(
             .spawn(move || {
                 let mut extractor = Extractor::new(exe);
                 for job in job_rx {
+                    reader.active.lock().push(job.id);
                     let outcome = if reader.called_off.load(Ordering::Relaxed) {
                         Outcome::CalledOff
+                    } else if reader.skipped.lock().contains(&job.id) {
+                        Outcome::Read(Err(ExtractError::Skipped))
                     } else if let Some(online) = not_here(cloud.as_ref(), &job) {
                         Outcome::Read(Err(online))
                     } else {
                         read_document(&reader, &mut extractor, &job)
                     };
+                    reader.active.lock().retain(|id| *id != job.id);
+                    reader.skipped.lock().remove(&job.id);
                     if result_tx.send(JobResult { job, outcome }).is_err() {
                         break;
                     }
@@ -1687,6 +1721,7 @@ fn read_document(reader: &Reader, extractor: &mut Extractor, job: &Job) -> Outco
     match read_pages(reader, extractor, job, pages, wanted) {
         PagesRead::Done(result) => Outcome::Read(result),
         PagesRead::CalledOff => Outcome::CalledOff,
+        PagesRead::Skipped => Outcome::Read(Err(ExtractError::Skipped)),
         PagesRead::NoReader(message) => Outcome::NoReader(message),
     }
 }
@@ -1696,6 +1731,8 @@ enum PagesRead {
     Done(Result<Reading, ExtractError>),
     /// Reading was called off.
     CalledOff,
+    /// Reading was skipped by the user.
+    Skipped,
     /// The recogniser itself does not work.
     NoReader(String),
 }
@@ -1730,6 +1767,9 @@ fn read_pages(
         if reader.called_off.load(Ordering::Relaxed) {
             return PagesRead::CalledOff;
         }
+        if reader.skipped.lock().contains(&job.id) {
+            return PagesRead::Skipped;
+        }
         let page = wanted[next];
         *reader.progress.current.lock() = Some((
             job.name.clone(),
@@ -1740,7 +1780,13 @@ fn read_pages(
         let words = match known.pages.get(&page) {
             Some(words) => Some(words.clone()),
             None => {
-                match extractor.recognize(&job.path, page, &reader.recognizer, &reader.languages) {
+                match extractor.recognize_cancellable(
+                    &job.path,
+                    page,
+                    &reader.recognizer,
+                    &reader.languages,
+                    || reader.called_off.load(Ordering::Relaxed) || reader.skipped.lock().contains(&job.id),
+                ) {
                     Ok(result) => {
                         if job.kind == ContentKind::Image && next == 0 && result.pages > 1 {
                             // A fax or a scan of several sheets in one file.
@@ -1755,6 +1801,12 @@ fn read_pages(
                         }
                         reader.progress.pages_read.fetch_add(1, Ordering::Relaxed);
                         Some(result.text)
+                    }
+                    Err(ExtractError::Skipped) => {
+                        if reader.called_off.load(Ordering::Relaxed) {
+                            return PagesRead::CalledOff;
+                        }
+                        return PagesRead::Skipped;
                     }
                     Err(ExtractError::Unavailable(message)) => return PagesRead::NoReader(message),
                     // The file is gone, or cannot be opened.
@@ -1953,6 +2005,7 @@ fn fetch_document(
         }
         PagesRead::Done(Err(e)) => read.text = Err(e),
         PagesRead::CalledOff => read.scans_left = true,
+        PagesRead::Skipped => read.text = Err(ExtractError::Skipped),
         PagesRead::NoReader(message) => {
             read.scans_left = true;
             read.no_reader = Some(message);
@@ -2643,6 +2696,8 @@ impl Coordinator {
             max_pages,
             cache,
             called_off: AtomicBool::new(false),
+            active: Mutex::new(Vec::new()),
+            skipped: Mutex::new(HashSet::new()),
             progress: self.progress.clone(),
         });
         self.readers = Some(spawn_readers(
@@ -2736,6 +2791,24 @@ impl Coordinator {
                 Command::Shutdown => return true,
                 Command::Reconfigure => {
                     self.apply_config(true);
+                    self.command_applied();
+                }
+                Command::SkipCurrent => {
+                    if let Some(id) = self
+                        .pool
+                        .as_ref()
+                        .and_then(|pool| pool.active.lock().first().map(|(id, _)| *id))
+                    {
+                        if let Some(pool) = &self.pool {
+                            pool.skipped.lock().insert(id);
+                            self.status_dirty = true;
+                        }
+                    } else if let Some(readers) = &self.readers {
+                        if let Some(&id) = readers.reader.active.lock().first() {
+                            readers.reader.skipped.lock().insert(id);
+                            self.status_dirty = true;
+                        }
+                    }
                     self.command_applied();
                 }
                 Command::Rescan(root) => {
@@ -3794,9 +3867,8 @@ impl Coordinator {
                     // Not read, and not for this lane to read.
                     return;
                 }
-                // "Not text" is an expected outcome of probing unknown
-                // file types, not a problem worth reporting.
-                if !matches!(e, ExtractError::Binary) {
+                // "Not text" and user-skipped files are not problems worth reporting.
+                if !matches!(e, ExtractError::Binary | ExtractError::Skipped) {
                     self.note_problem(&job, &e.to_string());
                 }
                 let _ = self.shared.content.delete(job.id);
@@ -3845,7 +3917,9 @@ impl Coordinator {
                     // third lane now.
                     return;
                 }
-                self.note_problem(&job, &e.to_string());
+                if !matches!(e, ExtractError::Skipped) {
+                    self.note_problem(&job, &e.to_string());
+                }
                 let _ = self.shared.content.delete(job.id);
                 ContentState::Failed
             }
@@ -4181,7 +4255,10 @@ impl Coordinator {
                 + read_failed
                 + fetch_failed,
             current_file: if indexing {
-                self.current_file.clone()
+                self.pool
+                    .as_ref()
+                    .and_then(|p| p.active.lock().first().map(|(_, name)| name.clone()))
+                    .or_else(|| self.current_file.clone())
             } else {
                 None
             },

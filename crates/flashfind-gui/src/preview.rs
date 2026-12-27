@@ -45,7 +45,6 @@ const REDRAW_AT: f32 = 0.12;
 /// once the pane has kept its width for this long.
 const SETTLE: Duration = Duration::from_millis(220);
 const MAX_ZOOM: f32 = 6.0;
-const ZOOM_STEP: f32 = 1.25;
 /// Marks on a page: see-through, so that what is written stays readable,
 /// dark on light or light on dark.
 const MARK: Color32 = Color32::from_rgba_premultiplied(97, 86, 0, 97);
@@ -217,6 +216,8 @@ struct Paged {
     /// The page that could not be drawn, and why.
     failed: Option<(u32, String)>,
     zoom: f32,
+    scroll: egui::Vec2,
+    viewport: Option<Rect>,
     scroll_to_spot: bool,
 }
 
@@ -232,13 +233,19 @@ impl Paged {
             wanted: (0, Instant::now()),
             failed: None,
             zoom: 1.0,
+            scroll: egui::Vec2::ZERO,
+            viewport: None,
             scroll_to_spot: false,
         }
     }
 
     fn go_to(&mut self, page: u32) {
         let last = self.count.map_or(u32::MAX, |count| count.saturating_sub(1));
-        self.page = page.min(last);
+        let next = page.min(last);
+        if next != self.page {
+            self.page = next;
+            self.scroll = egui::Vec2::ZERO;
+        }
     }
 }
 
@@ -591,7 +598,6 @@ impl PreviewPane {
     fn bar(&mut self, ui: &mut Ui, palette: &Palette, as_pages: bool, lang: Language) {
         let mut step: Option<bool> = None;
         let mut turn: Option<u32> = None;
-        let mut zoom: Option<f32> = None;
         let small = |text: String| RichText::new(text).color(palette.dim).size(12.5);
         ui.horizontal_wrapped(|ui| {
             ui.spacing_mut().item_spacing.x = 4.0;
@@ -672,26 +678,6 @@ impl PreviewPane {
                         turn = Some(paged.page + 1);
                     }
                 }
-                ui.add_space(6.0);
-                if icons::symbol_button(ui, Symbol::Minus, 22.0, true)
-                    .on_hover_text(tr(lang, "Smaller", "Zoom arrière"))
-                    .clicked()
-                {
-                    zoom = Some(paged.zoom / ZOOM_STEP);
-                }
-                if icons::symbol_button(ui, Symbol::Plus, 22.0, true)
-                    .on_hover_text(match lang {
-                        Language::English => {
-                            format!("Larger (or {} and the mouse wheel)", platform::CMD)
-                        }
-                        Language::French => {
-                            format!("Zoom avant (ou {} + molette)", platform::CMD)
-                        }
-                    })
-                    .clicked()
-                {
-                    zoom = Some(paged.zoom * ZOOM_STEP);
-                }
             }
             ui.add_space(6.0);
             let label = if paged.picture {
@@ -720,9 +706,6 @@ impl PreviewPane {
                 paged.go_to(page);
                 paged.scroll_to_spot = false;
             }
-            if let Some(zoom) = zoom {
-                paged.zoom = zoom.clamp(1.0, MAX_ZOOM);
-            }
         }
     }
 
@@ -744,13 +727,64 @@ impl PreviewPane {
         let room = ui.available_rect_before_wrap();
         let bar = ui.spacing().scroll.bar_width + ui.spacing().scroll.bar_outer_margin + 6.0;
         let fit = (room.width() - bar).max(80.0);
-        if ui.rect_contains_pointer(room) {
-            let pinch = ui.input(|i| i.zoom_delta());
+        let scale = ui.ctx().pixels_per_point();
+        let (pointer_pos, pinch, wheel_y) = ui.input(|i| {
+            (
+                i.pointer.hover_pos().or_else(|| i.pointer.latest_pos()),
+                i.zoom_delta(),
+                i.smooth_scroll_delta.y,
+            )
+        });
+        let hovered = pointer_pos.is_some_and(|p| room.contains(p));
+        let zoom_factor = if hovered {
             if pinch != 1.0 {
-                paged.zoom = (paged.zoom * pinch).clamp(1.0, MAX_ZOOM);
+                pinch
+            } else if wheel_y.abs() > 0.0 {
+                (wheel_y / 180.0).exp()
+            } else {
+                1.0
+            }
+        } else {
+            1.0
+        };
+        if zoom_factor != 1.0 {
+            let old_zoom = paged.zoom;
+            let new_zoom = (old_zoom * zoom_factor).clamp(1.0, MAX_ZOOM);
+            let ratio = new_zoom / old_zoom;
+            if (ratio - 1.0).abs() > 1e-5 {
+                if let (Some(shown), Some(p)) = (&paged.shown, pointer_pos) {
+                    let viewport = paged.viewport.unwrap_or(room);
+                    let [pw, ph] = shown.drawn.size;
+                    let natural = pw as f32 / scale;
+                    let small_picture = paged.picture && (pw as u32) < shown.width;
+                    let old_w = if small_picture {
+                        natural.min(fit) * old_zoom
+                    } else {
+                        fit * old_zoom
+                    };
+                    let old_h = old_w * ph as f32 / pw.max(1) as f32;
+                    let new_w = old_w * ratio;
+                    let new_h = old_h * ratio;
+                    let margin = 6.0;
+                    let old_space_w = (old_w + 2.0 * margin).max(viewport.width());
+                    let new_space_w = (new_w + 2.0 * margin).max(viewport.width());
+                    let old_left = ((old_space_w - old_w) / 2.0).max(margin);
+                    let new_left = ((new_space_w - new_w) / 2.0).max(margin);
+                    let old_origin = egui::vec2(old_left, margin);
+                    let new_origin = egui::vec2(new_left, margin);
+                    let rel = p - viewport.min;
+                    let page_rel = paged.scroll + rel - old_origin;
+                    let new_scroll = new_origin + page_rel * ratio - rel;
+                    let max_x = (new_space_w - viewport.width()).max(0.0);
+                    let max_y = (new_h + 2.0 * margin - viewport.height()).max(0.0);
+                    paged.scroll = egui::vec2(
+                        new_scroll.x.clamp(0.0, max_x),
+                        new_scroll.y.clamp(0.0, max_y),
+                    );
+                }
+                paged.zoom = new_zoom;
             }
         }
-        let scale = ui.ctx().pixels_per_point();
         let max_side = ui
             .input(|i| i.max_texture_side)
             .min(pageview::MAX_SIDE as usize) as u32;
@@ -852,16 +886,34 @@ impl PreviewPane {
         // No shade where the page goes on beyond the pane: on white paper
         // it looks like a fault of the page.
         ui.spacing_mut().scroll.fade.strength = 0.0;
-        ScrollArea::both()
+        let margin = 6.0;
+        let mut pan_delta = egui::Vec2::ZERO;
+        let mut content_space = egui::Vec2::ZERO;
+        let viewport_hint = paged.viewport.unwrap_or(room).size();
+        let output = ScrollArea::both()
             .id_salt(("preview-page", shown.page))
             .auto_shrink(false)
+            .scroll_source(egui::scroll_area::ScrollSource {
+                scroll_bar: true,
+                drag: egui::scroll_area::DragScroll::Never,
+                mouse_wheel: false,
+            })
+            .scroll_offset(paged.scroll)
             .show(ui, |ui| {
-                let margin = 6.0;
                 let space = egui::vec2(
                     (page_size.x + 2.0 * margin).max(ui.available_width()),
                     page_size.y + 2.0 * margin,
                 );
-                let (area, _) = ui.allocate_exact_size(space, Sense::hover());
+                content_space = space;
+                let (area, response) = ui.allocate_exact_size(space, Sense::drag());
+                if response.dragged_by(egui::PointerButton::Primary) {
+                    pan_delta = response.drag_delta();
+                    ui.ctx().set_cursor_icon(egui::CursorIcon::Grabbing);
+                } else if response.hovered()
+                    && (space.x > viewport_hint.x + 1.0 || space.y > viewport_hint.y + 1.0)
+                {
+                    ui.ctx().set_cursor_icon(egui::CursorIcon::Grab);
+                }
                 let left = area.left() + ((area.width() - page_size.x) / 2.0).max(margin);
                 let page = Rect::from_min_size(egui::pos2(left, area.top() + margin), page_size);
                 let painter = ui.painter();
@@ -914,6 +966,12 @@ impl PreviewPane {
                     }
                 }
             });
+        paged.viewport = Some(output.inner_rect);
+        let max_scroll = (content_space - output.inner_rect.size()).max(egui::Vec2::ZERO);
+        paged.scroll = (output.state.clamped_offset() - pan_delta).clamp(egui::Vec2::ZERO, max_scroll);
+        if pan_delta != egui::Vec2::ZERO {
+            ui.ctx().request_repaint();
+        }
     }
 
     /// The text that was indexed, with the matches highlighted.

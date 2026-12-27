@@ -587,6 +587,35 @@ impl SettingsDialog {
                             {
                                 self.link = Some(url);
                             }
+                            ui.add_space(12.0);
+                            section_title(ui, tr(lang, "About", "À propos"));
+                            ui.label(
+                                RichText::new(tr(
+                                    lang,
+                                    "Developed by Ait kheddache",
+                                    "Développé par Ait kheddache",
+                                ))
+                                .color(palette.dim),
+                            );
+                            ui.horizontal(|ui| {
+                                ui.label(RichText::new("GitHub :").color(palette.dim));
+                                if ui.link("https://github.com/chemce/FlashFind").clicked() {
+                                    self.link =
+                                        Some("https://github.com/chemce/FlashFind".to_string());
+                                }
+                            });
+                            ui.horizontal(|ui| {
+                                ui.label(RichText::new("Email :").color(palette.dim));
+                                if ui.link("chemce512@gmail.com").clicked() {
+                                    self.link = Some("mailto:chemce512@gmail.com".to_string());
+                                }
+                            });
+                            ui.horizontal(|ui| {
+                                ui.label(RichText::new("WhatsApp :").color(palette.dim));
+                                if ui.link("+213 557 99 30 68").clicked() {
+                                    self.link = Some("https://wa.me/213557993068".to_string());
+                                }
+                            });
                         }
                     }
                 });

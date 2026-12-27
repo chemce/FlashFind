@@ -1,4 +1,4 @@
-; Installer for FlashFind (NSIS 3).
+﻿; Installer for FlashFind (NSIS 3).
 ;
 ;   makensis -DVERSION=0.2.0 -DBIN_DIR=..\..\target\release packaging\windows\installer.nsi
 ;
@@ -57,9 +57,13 @@ VIAddVersionKey "LegalCopyright" "MIT licence"
 
 !define MUI_ICON "..\..\assets\flashfind.ico"
 !define MUI_UNICON "..\..\assets\flashfind.ico"
+!define MUI_HEADERIMAGE
+!define MUI_HEADERIMAGE_BITMAP "header.bmp"
+!define MUI_WELCOMEFINISHPAGE_BITMAP "welcome.bmp"
+!define MUI_UNWELCOMEFINISHPAGE_BITMAP "welcome.bmp"
 !define MUI_ABORTWARNING
 !define MUI_FINISHPAGE_RUN "$INSTDIR\flashfind.exe"
-!define MUI_FINISHPAGE_RUN_TEXT "Start ${APP}"
+!define MUI_FINISHPAGE_RUN_TEXT "Lancer ${APP} immédiatement"
 
 !insertmacro MUI_PAGE_WELCOME
 !insertmacro MUI_PAGE_LICENSE "..\..\LICENSE"
@@ -71,7 +75,7 @@ VIAddVersionKey "LegalCopyright" "MIT licence"
 !insertmacro MUI_UNPAGE_CONFIRM
 !insertmacro MUI_UNPAGE_INSTFILES
 
-!insertmacro MUI_LANGUAGE "English"
+!insertmacro MUI_LANGUAGE "French"
 
 ; A running program cannot be replaced. FlashFind keeps running in the
 ; background, so ask it to stop, then wait until its file can be written.
@@ -98,7 +102,7 @@ VIAddVersionKey "LegalCopyright" "MIT licence"
     FileOpen $0 "$INSTDIR\flashfind.exe" a
     IfErrors 0 close_handle
     MessageBox MB_RETRYCANCEL|MB_ICONEXCLAMATION \
-      "${APP} is running. Close it, then choose Retry." /SD IDCANCEL IDRETRY retry_closed
+      "${APP} est en cours d'exécution. Fermez-le puis cliquez sur Réessayer." /SD IDCANCEL IDRETRY retry_closed
     Abort
   close_handle:
     FileClose $0
@@ -113,15 +117,19 @@ Section "${APP}" SecProgram
   File "${BIN_DIR}\flashfind-cli.exe"
   File "..\..\LICENSE"
   File "..\..\README.md"
+  File "..\..\assets\flashfind.ico"
+  File "..\..\assets\logo.svg"
+  File "..\..\docs\screenshot-dark.jpg"
   WriteUninstaller "$INSTDIR\uninstall.exe"
 
-  CreateShortcut "$SMPROGRAMS\${APP}.lnk" "$INSTDIR\flashfind.exe"
+  CreateShortcut "$SMPROGRAMS\${APP}.lnk" "$INSTDIR\flashfind.exe" "" "$INSTDIR\flashfind.ico"
 
   WriteRegStr HKCU "Software\FlashFind" "InstallDir" "$INSTDIR"
   WriteRegStr HKCU "${UNINSTALL_KEY}" "DisplayName" "${APP}"
   WriteRegStr HKCU "${UNINSTALL_KEY}" "DisplayVersion" "${VERSION}"
-  WriteRegStr HKCU "${UNINSTALL_KEY}" "Publisher" "FlashFind contributors"
-  WriteRegStr HKCU "${UNINSTALL_KEY}" "DisplayIcon" "$INSTDIR\flashfind.exe"
+  WriteRegStr HKCU "${UNINSTALL_KEY}" "Publisher" "Ait kheddache"
+  WriteRegStr HKCU "${UNINSTALL_KEY}" "URLInfoAbout" "https://github.com/chemce/FlashFind"
+  WriteRegStr HKCU "${UNINSTALL_KEY}" "DisplayIcon" "$INSTDIR\flashfind.ico"
   WriteRegStr HKCU "${UNINSTALL_KEY}" "InstallLocation" "$INSTDIR"
   WriteRegStr HKCU "${UNINSTALL_KEY}" "UninstallString" '"$INSTDIR\uninstall.exe"'
   WriteRegStr HKCU "${UNINSTALL_KEY}" "QuietUninstallString" '"$INSTDIR\uninstall.exe" /S'
@@ -132,12 +140,12 @@ Section "${APP}" SecProgram
   WriteRegDWORD HKCU "${UNINSTALL_KEY}" "EstimatedSize" "$0"
 SectionEnd
 
-Section "Desktop shortcut" SecDesktop
-  CreateShortcut "$DESKTOP\${APP}.lnk" "$INSTDIR\flashfind.exe"
+Section "Raccourci sur le Bureau" SecDesktop
+  CreateShortcut "$DESKTOP\${APP}.lnk" "$INSTDIR\flashfind.exe" "" "$INSTDIR\flashfind.ico"
 SectionEnd
 
 ; The same entry that the program's own settings switch on and off.
-Section /o "Start when I sign in" SecAutostart
+Section /o "Démarrer avec Windows" SecAutostart
   WriteRegStr HKCU "${RUN_KEY}" "${APP}" '"$INSTDIR\flashfind.exe" --background'
   DeleteRegValue HKCU "${APPROVED_KEY}" "${APP}"
 SectionEnd
@@ -175,11 +183,11 @@ FunctionEnd
 
 !insertmacro MUI_FUNCTION_DESCRIPTION_BEGIN
   !insertmacro MUI_DESCRIPTION_TEXT ${SecProgram} \
-    "The ${APP} window and the flashfind-cli command line tool."
+    "L'application ${APP}, son icône et l'outil en ligne de commande flashfind-cli."
   !insertmacro MUI_DESCRIPTION_TEXT ${SecDesktop} \
-    "Put a shortcut to ${APP} on the desktop."
+    "Créer un raccourci pour ${APP} sur le Bureau."
   !insertmacro MUI_DESCRIPTION_TEXT ${SecAutostart} \
-    "Start ${APP} in the background when you sign in, so that the index is always up to date and the search window is one shortcut away."
+    "Lancer ${APP} en arrière-plan à l'ouverture de session pour garder l'index à jour et accéder rapidement à la recherche."
 !insertmacro MUI_FUNCTION_DESCRIPTION_END
 
 Section "Uninstall"
@@ -188,6 +196,9 @@ Section "Uninstall"
   Delete "$INSTDIR\flashfind-cli.exe"
   Delete "$INSTDIR\LICENSE"
   Delete "$INSTDIR\README.md"
+  Delete "$INSTDIR\flashfind.ico"
+  Delete "$INSTDIR\logo.svg"
+  Delete "$INSTDIR\screenshot-dark.jpg"
   Delete "$INSTDIR\uninstall.exe"
   RMDir "$INSTDIR"
   Delete "$SMPROGRAMS\${APP}.lnk"
@@ -199,7 +210,7 @@ Section "Uninstall"
 
   ; Settings and the search index are only removed on request.
   MessageBox MB_YESNO|MB_ICONQUESTION|MB_DEFBUTTON2 \
-    "Also delete the search index and your ${APP} settings?" /SD IDNO IDNO keep_data
+    "Supprimer également l'index de recherche et vos paramètres ${APP} ?" /SD IDNO IDNO keep_data
   RMDir /r "$LOCALAPPDATA\FlashFind"
   RMDir /r "$APPDATA\FlashFind"
   keep_data:

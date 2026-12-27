@@ -33,7 +33,7 @@ what it did.
    the window.
 
    ```sh
-   cargo build --release -p anything -p anything-cli
+   cargo build --release -p flashfind -p flashfind-cli
    scripts/demo/linux-shots.sh target/release /home/demo pictures/linux /home/demo-drive
    ```
 

@@ -2358,6 +2358,20 @@ impl FlashFindApp {
                     }
                 } else if status.content_pending > 0 {
                     let done = total - status.content_pending;
+                    if ui
+                        .small_button(small(
+                            tr(lang, "Skip", "Passer"),
+                            ui.visuals().text_color(),
+                        ))
+                        .on_hover_text(tr(
+                            lang,
+                            "Skip the file currently being analyzed",
+                            "Ignorer le fichier en cours d’analyse",
+                        ))
+                        .clicked()
+                    {
+                        self.engine.skip_current_file();
+                    }
                     ui.add(
                         egui::ProgressBar::new(done as f32 / total.max(1) as f32)
                             .desired_width(120.0)
@@ -2385,6 +2399,20 @@ impl FlashFindApp {
                     ui.label(small(&text, palette.dim));
                 } else if status.ocr.reading {
                     // Everything else is done; scans are read on the side.
+                    if ui
+                        .small_button(small(
+                            tr(lang, "Skip", "Passer"),
+                            ui.visuals().text_color(),
+                        ))
+                        .on_hover_text(tr(
+                            lang,
+                            "Skip the file currently being analyzed",
+                            "Ignorer le fichier en cours d’analyse",
+                        ))
+                        .clicked()
+                    {
+                        self.engine.skip_current_file();
+                    }
                     ui.spinner();
                     let mut text =
                         String::from(tr(lang, "Reading scans", "Lecture des scans"));

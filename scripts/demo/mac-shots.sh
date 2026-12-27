@@ -1,9 +1,9 @@
 #!/bin/bash
-# Takes the pictures of Anything on a Mac that the demo video shows: the
+# Takes the pictures of FlashFind on a Mac that the demo video shows: the
 # application searching the home folder of scripts/demo/make_corpus.py, one
 # picture of the whole screen after every key.
 #
-#   scripts/demo/mac-shots.sh <Anything.app> <folder for the pictures>
+#   scripts/demo/mac-shots.sh <FlashFind.app> <folder for the pictures>
 #
 # Needs what scripts/mac/window-test.sh needs (the Swift compiler, and the
 # permission to press keys in other programs), Python 3 and the network,
@@ -19,7 +19,7 @@ here=$(cd "$(dirname "$0")" && pwd)
 mac="$here/../mac"
 work=$(cd "$(mktemp -d)" && pwd -P)
 look="$work/look"
-cli="$app/Contents/MacOS/anything-cli"
+cli="$app/Contents/MacOS/flashfind-cli"
 data="$work/data"
 . "$mac/common.sh"
 
@@ -59,7 +59,7 @@ say "The application"
 # (Nothing of an earlier test in front of it.)
 unasked
 open -n "$app" --args --data-dir "$data"
-check "the window comes up" "$look" wait-shown anything 40
+check "the window comes up" "$look" wait-shown flashfind 40
 sleep 3
 
 say "The window as large as the screen allows, and what is in it larger with it"
@@ -82,7 +82,7 @@ fi
 sleep 1
 events "get {position, size} of window 1" | tee "$out/window.txt"
 # Where the icon is in the Dock, for the video to go close to it.
-limited 20 osascript -e 'tell application "System Events" to tell process "Dock" to get {position, size} of (first UI element of list 1 whose name is "Anything")' |
+limited 20 osascript -e 'tell application "System Events" to tell process "Dock" to get {position, size} of (first UI element of list 1 whose name is "FlashFind")' |
     tee "$out/dock.txt" || warn "the Dock does not say where the icon is"
 state
 number=0
@@ -158,7 +158,7 @@ else
 fi
 
 say "What was taken"
-"$look" quit "$(pgrep -f "^$app/Contents/MacOS/anything " | head -n 1)" >/dev/null 2>&1
+"$look" quit "$(pgrep -f "^$app/Contents/MacOS/flashfind " | head -n 1)" >/dev/null 2>&1
 ls -l "$out"
 check "there are pictures" test "$(ls "$out" | wc -l)" -gt 20
 verdict
